@@ -10,7 +10,8 @@
   .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   input, textarea, select { width: 100%; background: #030712; border: 1px solid #374151; color: #fff; border-radius: 10px; padding: 10px; font-size: 14px; margin-bottom: 8px; }
-  .btn { background: #1e1b4b; color: #a5b4fc; border: 1px solid #4338ca; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn { background: #1e1b4b; color: #a5b4fc; border: 1px solid #4338ca; border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .btn-danger { background: #450a0a; color: #fda4af; border: 1px solid #9f1239; border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .btn-main { width: 100%; background: linear-gradient(90deg, #4f46e5, #9333ea); color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
   .btn-main:disabled { opacity: 0.6; }
   .hidden { display: none !important; }
@@ -21,67 +22,95 @@
   .ref-item { position: relative; width: 68px; height: 68px; }
   .ref-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid #4338ca; }
   .ref-del { position: absolute; top: -5px; right: -5px; background: #e11d48; color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; font-weight: bold; cursor: pointer; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tab { flex: 1; text-align: center; padding: 9px; border-radius: 10px; background: #1f2937; color: #9ca3af; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .tab.active { background: #4f46e5; color: #fff; }
+  .prompt-box { background: #030712; padding: 8px 10px; border-radius: 8px; font-size: 12px; color: #d1d5db; margin-bottom: 8px; border: 1px solid #1f2937; }
 </style>
 </head>
 <body>
 
-<div class="card row">
-  <div>
-    <b style="color:#818cf8; font-size:16px;">✦ AI Image Studio</b>
-    <div id="st" style="font-size:11px; color:#fbbf24;">● Нужен API-ключ</div>
+<div id="authScreen" class="card">
+  <h2 style="margin:0 0 12px; color:#818cf8; text-align:center;">✦ AI Image Studio</h2>
+  <div class="tabs">
+    <div id="tabLogin" class="tab active" onclick="switchAuthTab('login')">Вход</div>
+    <div id="tabReg" class="tab" onclick="switchAuthTab('reg')">Регистрация</div>
   </div>
-  <button type="button" class="btn" onclick="el('set').classList.toggle('hidden')">⚙️ API</button>
+  <input id="authLogin" type="text" placeholder="Логин" />
+  <input id="authPass" type="password" placeholder="Пароль" />
+  <button type="button" class="btn-main" id="authBtn" onclick="submitAuth()">Войти</button>
+  <div id="authErr" class="err hidden"></div>
 </div>
 
-<div id="set" class="card hidden">
-  <input id="url" type="text" value="https://a6api666.top/v1" placeholder="Base URL" />
-  <input id="key" type="password" placeholder="API Ключ (sk-...)" />
-  <button type="button" class="btn-main" onclick="saveKey()">Сохранить</button>
-</div>
-
-<div class="card">
-  <textarea id="pr" rows="3" placeholder="Опишите сцену, позу или действия персонажа..."></textarea>
-  
-  <div class="ref-box">
-    <label for="rf" style="cursor:pointer; display:block; color:#a5b4fc; font-weight:600; font-size:13px;">
-      🖼️ Добавить референсы (концепт, эмоции и т.д.)
-    </label>
-    <input type="file" id="rf" accept="image/*" multiple class="hidden" onchange="addFiles(this)" />
-    <div id="rfGrid" class="ref-grid hidden"></div>
-  </div>
-
-  <div class="row">
-    <select id="mod" onchange="onModChange()"></select>
-    <select id="sz">
-      <option value="1024x1024">1:1 (1024x1024)</option>
-      <option value="1792x1024">16:9 (1792x1024)</option>
-      <option value="1024x1792">9:16 (1024x1792)</option>
-    </select>
-  </div>
-
-  <div id="addMod" class="row hidden">
-    <input id="newMod" type="text" placeholder="Имя модели (напр. gpt-image-2)" />
-    <button type="button" class="btn" style="margin-bottom:8px;" onclick="addModel()">+</button>
-  </div>
-
-  <select id="sty" onchange="onStyChange()"></select>
-
-  <div id="addSty" class="hidden">
-    <input id="newStyName" type="text" placeholder="Название стиля" />
+<div id="appScreen" class="hidden">
+  <div class="card row">
+    <div>
+      <b style="color:#818cf8; font-size:15px;">✦ <span id="curUserLbl"></span></b>
+      <div id="st" style="font-size:11px; color:#fbbf24;">● Нужен API-ключ</div>
+    </div>
     <div class="row">
-      <input id="newStyVal" type="text" placeholder="Теги (напр. , anime, 8k)" />
-      <button type="button" class="btn" style="margin-bottom:8px;" onclick="addStyle()">+</button>
+      <button type="button" class="btn" onclick="el('set').classList.toggle('hidden')">⚙️ API</button>
+      <button type="button" class="btn-danger" onclick="logout()">Выйти</button>
     </div>
   </div>
 
-  <button type="button" class="btn-main" id="gBtn" onclick="runGen()">🚀 Сгенерировать</button>
-  <div id="err" class="err hidden"></div>
+  <div id="set" class="card hidden">
+    <input id="url" type="text" value="https://a6api666.top" placeholder="Base URL" />
+    <input id="key" type="password" placeholder="API Ключ (sk-...)" />
+    <button type="button" class="btn-main" onclick="saveKey()">Сохранить ключ</button>
+  </div>
+
+  <div class="card">
+    <textarea id="pr" rows="3" placeholder="Опишите сцену, позу или действия персонажа..."></textarea>
+    
+    <div class="ref-box">
+      <label for="rf" style="cursor:pointer; display:block; color:#a5b4fc; font-weight:600; font-size:13px;">
+        🖼️ Добавить референсы (концепт, эмоции и т.д.)
+      </label>
+      <input type="file" id="rf" accept="image/*" multiple class="hidden" onchange="addFiles(this)" />
+      <div id="rfGrid" class="ref-grid hidden"></div>
+    </div>
+
+    <div class="row">
+      <select id="mod" onchange="onModChange()"></select>
+      <select id="sz">
+        <option value="1024x1024">1:1 (1024x1024)</option>
+        <option value="1792x1024">16:9 (1792x1024)</option>
+        <option value="1024x1792">9:16 (1024x1792)</option>
+      </select>
+    </div>
+
+    <div id="addMod" class="row hidden">
+      <input id="newMod" type="text" placeholder="Имя модели (напр. gpt-image-2)" />
+      <button type="button" class="btn" style="margin-bottom:8px;" onclick="addModel()">+</button>
+    </div>
+
+    <select id="sty" onchange="onStyChange()"></select>
+
+    <div id="addSty" class="hidden">
+      <input id="newStyName" type="text" placeholder="Название стиля" />
+      <div class="row">
+        <input id="newStyVal" type="text" placeholder="Теги (напр. , anime, 8k)" />
+        <button type="button" class="btn" style="margin-bottom:8px;" onclick="addStyle()">+</button>
+      </div>
+    </div>
+
+    <button type="button" class="btn-main" id="gBtn" onclick="runGen()">🚀 Сгенерировать</button>
+    <div id="err" class="err hidden"></div>
+  </div>
+
+  <div class="row" style="margin: 14px 4px 8px;">
+    <b style="font-size:13px; color:#9ca3af;">📜 ИСТОРИЯ ЗАПРОСОВ</b>
+    <button type="button" class="btn-danger" style="padding:4px 8px; font-size:11px;" onclick="clearUserHistory()">Очистить всё</button>
+  </div>
+  <div id="gal"></div>
 </div>
-
-<div id="gal"></div>
-
-  <script>
+<script>
+  var authMode = 'login';
+  var currentUser = null;
+  var db = null;
   var refFiles = [];
+
   var defModels = ['gpt-image-2', 'flux-2', 'dall-e-3'];
   var defStyles = [
     { n: 'Без стиля', v: '' },
@@ -93,141 +122,242 @@
 
   function el(id) { return document.getElementById(id); }
 
+  function initDB(cb) {
+    var req = indexedDB.open('AIStudioDB', 1);
+    req.onupgradeneeded = function(e) {
+      var d = e.target.result;
+      if (!d.objectStoreNames.contains('history')) {
+        var store = d.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
+        store.createIndex('user', 'user', { unique: false });
+      }
+    };
+    req.onsuccess = function(e) { db = e.target.result; if (cb) cb(); };
+  }
+
+  function hashPass(str) {
+    var h = 0;
+    for (var i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h |= 0; }
+    return 'h_' + h;
+  }
+
+  function switchAuthTab(mode) {
+    authMode = mode;
+    el('authErr').classList.add('hidden');
+    el('tabLogin').classList.toggle('active', mode === 'login');
+    el('tabReg').classList.toggle('active', mode === 'reg');
+    el('authBtn').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+  }
+
+  function submitAuth() {
+    var login = el('authLogin').value.trim().toLowerCase();
+    var pass = el('authPass').value.trim();
+    var err = el('authErr');
+    err.classList.add('hidden');
+
+    if (login.length < 3 || pass.length < 4) {
+      err.textContent = 'Логин от 3 символов, пароль от 4 символов.';
+      err.classList.remove('hidden');
+      return;
+    }
+
+    var users = JSON.parse(localStorage.getItem('studio_users') || '{}');
+    if (authMode === 'reg') {
+      if (users[login]) {
+        err.textContent = 'Такой логин уже занят.';
+        err.classList.remove('hidden');
+        return;
+      }
+      users[login] = hashPass(pass);
+      localStorage.setItem('studio_users', JSON.stringify(users));
+    } else {
+      if (!users[login] || users[login] !== hashPass(pass)) {
+        err.textContent = 'Неверный логин или пароль.';
+        err.classList.remove('hidden');
+        return;
+      }
+    }
+
+    localStorage.setItem('studio_session', login);
+    enterApp(login);
+  }
+
+  function enterApp(login) {
+    currentUser = login;
+    el('curUserLbl').textContent = login;
+    el('authScreen').classList.add('hidden');
+    el('appScreen').classList.remove('hidden');
+    initLists();
+    checkKey();
+    loadUserHistory();
+  }
+
+  function logout() {
+    localStorage.removeItem('studio_session');
+    currentUser = null;
+    el('gal').innerHTML = '';
+    el('appScreen').classList.add('hidden');
+    el('authScreen').classList.remove('hidden');
+  }
+
   function initLists() {
-    var sm = JSON.parse(localStorage.getItem('u_mods') || '[]');
+    var sm = JSON.parse(localStorage.getItem('u_mods_' + currentUser) || '[]');
     var allM = defModels.concat(sm);
     el('mod').innerHTML = '';
     allM.forEach(function(m) {
-      var o = document.createElement('option');
-      o.value = m; o.textContent = m;
-      el('mod').appendChild(o);
+      var o = document.createElement('option'); o.value = m; o.textContent = m; el('mod').appendChild(o);
     });
-    var am = document.createElement('option');
-    am.value = '__add__'; am.textContent = '+ Добавить модель';
-    el('mod').appendChild(am);
+    var am = document.createElement('option'); am.value = '__add__'; am.textContent = '+ Добавить модель'; el('mod').appendChild(am);
 
-    var ss = JSON.parse(localStorage.getItem('u_stys') || '[]');
+    var ss = JSON.parse(localStorage.getItem('u_stys_' + currentUser) || '[]');
     var allS = defStyles.concat(ss);
     el('sty').innerHTML = '';
     allS.forEach(function(s) {
-      var o = document.createElement('option');
-      o.value = s.v; o.textContent = s.n;
-      el('sty').appendChild(o);
+      var o = document.createElement('option'); o.value = s.v; o.textContent = s.n; el('sty').appendChild(o);
     });
-    var as = document.createElement('option');
-    as.value = '__add__'; as.textContent = '+ Добавить стиль';
-    el('sty').appendChild(as);
+    var as = document.createElement('option'); as.value = '__add__'; as.textContent = '+ Добавить стиль'; el('sty').appendChild(as);
   }
 
   function onModChange() { el('addMod').classList.toggle('hidden', el('mod').value !== '__add__'); }
   function addModel() {
-    var v = el('newMod').value.trim();
-    if (!v) return;
-    var sm = JSON.parse(localStorage.getItem('u_mods') || '[]');
-    sm.push(v);
-    localStorage.setItem('u_mods', JSON.stringify(sm));
-    el('newMod').value = '';
-    el('addMod').classList.add('hidden');
-    initLists();
-    el('mod').value = v;
+    var v = el('newMod').value.trim(); if (!v) return;
+    var sm = JSON.parse(localStorage.getItem('u_mods_' + currentUser) || '[]');
+    sm.push(v); localStorage.setItem('u_mods_' + currentUser, JSON.stringify(sm));
+    el('newMod').value = ''; el('addMod').classList.add('hidden'); initLists(); el('mod').value = v;
   }
 
   function onStyChange() { el('addSty').classList.toggle('hidden', el('sty').value !== '__add__'); }
   function addStyle() {
-    var n = el('newStyName').value.trim();
-    var v = el('newStyVal').value.trim();
-    if (!n || !v) return;
+    var n = el('newStyName').value.trim(), v = el('newStyVal').value.trim(); if (!n || !v) return;
     if (v.charAt(0) !== ',') v = ', ' + v;
-    var ss = JSON.parse(localStorage.getItem('u_stys') || '[]');
-    ss.push({ n: n, v: v });
-    localStorage.setItem('u_stys', JSON.stringify(ss));
-    el('newStyName').value = '';
-    el('newStyVal').value = '';
-    el('addSty').classList.add('hidden');
-    initLists();
-    el('sty').value = v;
+    var ss = JSON.parse(localStorage.getItem('u_stys_' + currentUser) || '[]');
+    ss.push({ n: n, v: v }); localStorage.setItem('u_stys_' + currentUser, JSON.stringify(ss));
+    el('newStyName').value = ''; el('newStyVal').value = ''; el('addSty').classList.add('hidden'); initLists(); el('sty').value = v;
   }
 
   function addFiles(inp) {
-    for (var i = 0; i < inp.files.length; i++) {
-      refFiles.push(inp.files[i]);
-    }
-    inp.value = '';
-    renderRefs();
+    for (var i = 0; i < inp.files.length; i++) refFiles.push(inp.files[i]);
+    inp.value = ''; renderRefs();
   }
-
-  function removeRef(idx) {
-    refFiles.splice(idx, 1);
-    renderRefs();
-  }
-
+  function removeRef(idx) { refFiles.splice(idx, 1); renderRefs(); }
   function renderRefs() {
-    var grid = el('rfGrid');
-    grid.innerHTML = '';
-    if (!refFiles.length) {
-      grid.classList.add('hidden');
-      return;
-    }
+    var grid = el('rfGrid'); grid.innerHTML = '';
+    if (!refFiles.length) { grid.classList.add('hidden'); return; }
     grid.classList.remove('hidden');
     refFiles.forEach(function(f, idx) {
-      var box = document.createElement('div');
-      box.className = 'ref-item';
-      var img = document.createElement('img');
-      img.src = URL.createObjectURL(f);
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'ref-del';
-      del.textContent = '✕';
+      var box = document.createElement('div'); box.className = 'ref-item';
+      var img = document.createElement('img'); img.src = URL.createObjectURL(f);
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'ref-del'; del.textContent = '✕';
       del.onclick = function() { removeRef(idx); };
-      box.appendChild(img);
-      box.appendChild(del);
-      grid.appendChild(box);
+      box.appendChild(img); box.appendChild(del); grid.appendChild(box);
     });
   }
-
   function saveKey() {
-    localStorage.setItem('m_key', el('key').value.trim());
-    localStorage.setItem('m_url', el('url').value.trim() || 'https://a6api666.top/v1');
-    checkKey();
-    el('set').classList.add('hidden');
+    localStorage.setItem('m_key_' + currentUser, el('key').value.trim());
+    localStorage.setItem('m_url_' + currentUser, el('url').value.trim() || 'https://a6api666.top');
+    checkKey(); el('set').classList.add('hidden');
   }
 
   function checkKey() {
-    var k = localStorage.getItem('m_key');
-    var u = localStorage.getItem('m_url');
-    if (u) el('url').value = u;
-    if (k) {
-      el('key').value = k;
-      el('st').textContent = '● API подключен';
-      el('st').style.color = '#34d399';
-    }
+    var k = localStorage.getItem('m_key_' + currentUser);
+    var u = localStorage.getItem('m_url_' + currentUser);
+    el('url').value = u || 'https://a6api666.top';
+    el('key').value = k || '';
+    if (k) { el('st').textContent = '● API подключен'; el('st').style.color = '#34d399'; }
+    else { el('st').textContent = '● Нужен API-ключ'; el('st').style.color = '#fbbf24'; }
   }
 
   async function dlImg(btn, src) {
-    var old = btn.textContent;
-    btn.textContent = '⏳...';
+    var old = btn.textContent; btn.textContent = '⏳...';
     try {
       var res = await fetch(src);
       var blob = await res.blob();
       var bUrl = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = bUrl;
-      a.download = 'studio-' + Date.now() + '.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      var a = document.createElement('a'); a.href = bUrl; a.download = 'studio-' + Date.now() + '.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function() { URL.revokeObjectURL(bUrl); }, 5000);
-    } catch (e) {
-      window.open(src, '_blank');
-    } finally {
-      btn.textContent = old;
-    }
+    } catch (e) { window.open(src, '_blank'); }
+    finally { btn.textContent = old; }
+  }
+
+  function saveHistoryRecord(record, cb) {
+    if (!db) return;
+    var tx = db.transaction(['history'], 'readwrite');
+    var req = tx.objectStore('history').add(record);
+    req.onsuccess = function(e) { record.id = e.target.result; if (cb) cb(record); };
+  }
+
+  function deleteHistoryRecord(id, cardEl) {
+    var tx = db.transaction(['history'], 'readwrite');
+    tx.objectStore('history').delete(id);
+    cardEl.remove();
+  }
+
+  function clearUserHistory() {
+    if (!confirm('Удалить всю историю этого аккаунта?')) return;
+    var tx = db.transaction(['history'], 'readwrite');
+    var idx = tx.objectStore('history').index('user');
+    idx.openCursor(IDBKeyRange.only(currentUser)).onsuccess = function(e) {
+      var cursor = e.target.result;
+      if (cursor) { cursor.delete(); cursor.continue(); }
+      else { el('gal').innerHTML = ''; }
+    };
+  }
+
+  function loadUserHistory() {
+    el('gal').innerHTML = '';
+    if (!db) return;
+    var tx = db.transaction(['history'], 'readonly');
+    var idx = tx.objectStore('history').index('user');
+    idx.getAll(IDBKeyRange.only(currentUser)).onsuccess = function(e) {
+      var items = e.target.result || [];
+      items.forEach(function(item) { renderCard(item); });
+    };
+  }
+
+  function renderCard(item) {
+    var div = document.createElement('div');
+    div.className = 'card';
+
+    var img = document.createElement('img');
+    img.src = item.src;
+    img.className = 'gen-img';
+
+    var pBox = document.createElement('div');
+    pBox.className = 'prompt-box';
+    pBox.textContent = item.prompt;
+
+    var row = document.createElement('div');
+    row.className = 'row';
+    row.style.cssText = 'font-size:11px; color:#9ca3af; flex-wrap:wrap;';
+
+    var lbl = document.createElement('span');
+    lbl.textContent = item.model + ' • ' + item.time;
+
+    var btns = document.createElement('div');
+    btns.className = 'row';
+
+    var reuseBtn = document.createElement('button');
+    reuseBtn.type = 'button'; reuseBtn.className = 'btn'; reuseBtn.textContent = '↻ Повторить';
+    reuseBtn.onclick = function() { el('pr').value = item.rawPrompt || item.prompt; window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+    var dlBtn = document.createElement('button');
+    dlBtn.type = 'button'; dlBtn.className = 'btn'; dlBtn.textContent = '⬇';
+    dlBtn.onclick = function() { dlImg(dlBtn, item.src); };
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button'; delBtn.className = 'btn-danger'; delBtn.textContent = '✕';
+    delBtn.onclick = function() { deleteHistoryRecord(item.id, div); };
+
+    btns.appendChild(reuseBtn); btns.appendChild(dlBtn); btns.appendChild(delBtn);
+    row.appendChild(lbl); row.appendChild(btns);
+    div.appendChild(img); div.appendChild(pBox); div.appendChild(row);
+    el('gal').prepend(div);
   }
 
   async function runGen() {
     el('err').classList.add('hidden');
-    var k = localStorage.getItem('m_key');
-    var u = (localStorage.getItem('m_url') || 'https://a6api666.top/v1').replace(/\/$/, '');
+    var k = localStorage.getItem('m_key_' + currentUser);
+    var u = (localStorage.getItem('m_url_' + currentUser) || 'https://a6api666.top').replace(/\/$/, '');
     if (!k) { el('set').classList.remove('hidden'); return; }
 
     var p = el('pr').value.trim();
@@ -245,12 +375,8 @@
       var res;
       if (refFiles.length > 0) {
         var fd = new FormData();
-        for (var i = 0; i < refFiles.length; i++) {
-          fd.append('image[]', refFiles[i]);
-        }
-        fd.append('model', m);
-        fd.append('prompt', prompt);
-        fd.append('size', sz);
+        for (var i = 0; i < refFiles.length; i++) fd.append('image[]', refFiles[i]);
+        fd.append('model', m); fd.append('prompt', prompt); fd.append('size', sz);
         res = await fetch(u + '/images/edits', { method: 'POST', headers: { 'Authorization': 'Bearer ' + k }, body: fd });
       } else {
         res = await fetch(u + '/images/generations', {
@@ -264,32 +390,17 @@
 
       var item = data.data[0];
       var src = item.url ? item.url : 'data:image/png;base64,' + item.b64_json;
+      var now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-      var div = document.createElement('div');
-      div.className = 'card';
-
-      var img = document.createElement('img');
-      img.src = src;
-      img.className = 'gen-img';
-
-      var row = document.createElement('div');
-      row.className = 'row';
-      row.style.cssText = 'font-size:12px; color:#9ca3af;';
-
-      var lbl = document.createElement('span');
-      lbl.textContent = m + (refFiles.length ? ' • Реф: ' + refFiles.length : '');
-
-      var dlBtn = document.createElement('button');
-      dlBtn.type = 'button';
-      dlBtn.className = 'btn';
-      dlBtn.textContent = '⬇ Скачать';
-      dlBtn.onclick = function() { dlImg(dlBtn, src); };
-
-      row.appendChild(lbl);
-      row.appendChild(dlBtn);
-      div.appendChild(img);
-      div.appendChild(row);
-      el('gal').prepend(div);
+      var rec = {
+        user: currentUser,
+        src: src,
+        prompt: prompt,
+        rawPrompt: p,
+        model: m + (refFiles.length ? ' (Реф:' + refFiles.length + ')' : ''),
+        time: now
+      };
+      saveHistoryRecord(rec, function(savedRec) { renderCard(savedRec); });
     } catch (e) {
       el('err').textContent = e.message;
       el('err').classList.remove('hidden');
@@ -299,8 +410,10 @@
     }
   }
 
-  initLists();
-  checkKey();
+  initDB(function() {
+    var sess = localStorage.getItem('studio_session');
+    if (sess) enterApp(sess);
+  });
 </script>
 </body>
 </html>
