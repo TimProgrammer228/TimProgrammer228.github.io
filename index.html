@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Image Studio</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+  body { margin: 0; background: #090d16; color: #f8fafc; padding: 14px; max-width: 600px; margin-inline: auto; }
+  .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  input, textarea, select { width: 100%; background: #030712; border: 1px solid #374151; color: #fff; border-radius: 10px; padding: 10px; font-size: 14px; margin-bottom: 8px; }
+  .btn { background: #1e1b4b; color: #a5b4fc; border: 1px solid #4338ca; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-main { width: 100%; background: linear-gradient(90deg, #4f46e5, #9333ea); color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-main:disabled { opacity: 0.6; }
+  .hidden { display: none !important; }
+  .err { background: #450a0a; border: 1px solid #e11d48; color: #fda4af; padding: 10px; border-radius: 10px; font-size: 12px; margin-top: 8px; word-break: break-word; }
+  .gen-img { width: 100%; border-radius: 10px; margin-bottom: 8px; display: block; }
+  .ref-box { border: 1px dashed #4338ca; padding: 10px; border-radius: 10px; text-align: center; margin-bottom: 10px; background: #0b0f19; }
+  .ref-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; justify-content: center; }
+  .ref-item { position: relative; width: 68px; height: 68px; }
+  .ref-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid #4338ca; }
+  .ref-del { position: absolute; top: -5px; right: -5px; background: #e11d48; color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="card row">
+  <div>
+    <b style="color:#818cf8; font-size:16px;">✦ AI Image Studio</b>
+    <div id="st" style="font-size:11px; color:#fbbf24;">● Нужен API-ключ</div>
+  </div>
+  <button type="button" class="btn" onclick="el('set').classList.toggle('hidden')">⚙️ API</button>
+</div>
+
+<div id="set" class="card hidden">
+  <input id="url" type="text" value="https://a6api666.top/v1" placeholder="Base URL" />
+  <input id="key" type="password" placeholder="API Ключ (sk-...)" />
+  <button type="button" class="btn-main" onclick="saveKey()">Сохранить</button>
+</div>
+
+<div class="card">
+  <textarea id="pr" rows="3" placeholder="Опишите сцену, позу или действия персонажа..."></textarea>
+  
+  <div class="ref-box">
+    <label for="rf" style="cursor:pointer; display:block; color:#a5b4fc; font-weight:600; font-size:13px;">
+      🖼️ Добавить референсы (концепт, эмоции и т.д.)
+    </label>
+    <input type="file" id="rf" accept="image/*" multiple class="hidden" onchange="addFiles(this)" />
+    <div id="rfGrid" class="ref-grid hidden"></div>
+  </div>
+
+  <div class="row">
+    <select id="mod" onchange="onModChange()"></select>
+    <select id="sz">
+      <option value="1024x1024">1:1 (1024x1024)</option>
+      <option value="1792x1024">16:9 (1792x1024)</option>
+      <option value="1024x1792">9:16 (1024x1792)</option>
+    </select>
+  </div>
+
+  <div id="addMod" class="row hidden">
+    <input id="newMod" type="text" placeholder="Имя модели (напр. gpt-image-2)" />
+    <button type="button" class="btn" style="margin-bottom:8px;" onclick="addModel()">+</button>
+  </div>
+
+  <select id="sty" onchange="onStyChange()"></select>
+
+  <div id="addSty" class="hidden">
+    <input id="newStyName" type="text" placeholder="Название стиля" />
+    <div class="row">
+      <input id="newStyVal" type="text" placeholder="Теги (напр. , anime, 8k)" />
+      <button type="button" class="btn" style="margin-bottom:8px;" onclick="addStyle()">+</button>
+    </div>
+  </div>
+
+  <button type="button" class="btn-main" id="gBtn" onclick="runGen()">🚀 Сгенерировать</button>
+  <div id="err" class="err hidden"></div>
+</div>
+
+<div id="gal"></div>
+
+  <script>
+  var refFiles = [];
+  var defModels = ['gpt-image-2', 'flux-2', 'dall-e-3'];
+  var defStyles = [
+    { n: 'Без стиля', v: '' },
+    { n: 'Photorealistic', v: ', photorealistic, 8k, raw photo' },
+    { n: 'Anime', v: ', anime style, vibrant' },
+    { n: 'Cyberpunk', v: ', cyberpunk, neon lights' },
+    { n: '3D Render', v: ', 3d render, octane render' }
+  ];
+
+  function el(id) { return document.getElementById(id); }
+
+  function initLists() {
+    var sm = JSON.parse(localStorage.getItem('u_mods') || '[]');
+    var allM = defModels.concat(sm);
+    el('mod').innerHTML = '';
+    allM.forEach(function(m) {
+      var o = document.createElement('option');
+      o.value = m; o.textContent = m;
+      el('mod').appendChild(o);
+    });
+    var am = document.createElement('option');
+    am.value = '__add__'; am.textContent = '+ Добавить модель';
+    el('mod').appendChild(am);
+
+    var ss = JSON.parse(localStorage.getItem('u_stys') || '[]');
+    var allS = defStyles.concat(ss);
+    el('sty').innerHTML = '';
+    allS.forEach(function(s) {
+      var o = document.createElement('option');
+      o.value = s.v; o.textContent = s.n;
+      el('sty').appendChild(o);
+    });
+    var as = document.createElement('option');
+    as.value = '__add__'; as.textContent = '+ Добавить стиль';
+    el('sty').appendChild(as);
+  }
+
+  function onModChange() { el('addMod').classList.toggle('hidden', el('mod').value !== '__add__'); }
+  function addModel() {
+    var v = el('newMod').value.trim();
+    if (!v) return;
+    var sm = JSON.parse(localStorage.getItem('u_mods') || '[]');
+    sm.push(v);
+    localStorage.setItem('u_mods', JSON.stringify(sm));
+    el('newMod').value = '';
+    el('addMod').classList.add('hidden');
+    initLists();
+    el('mod').value = v;
+  }
+
+  function onStyChange() { el('addSty').classList.toggle('hidden', el('sty').value !== '__add__'); }
+  function addStyle() {
+    var n = el('newStyName').value.trim();
+    var v = el('newStyVal').value.trim();
+    if (!n || !v) return;
+    if (v.charAt(0) !== ',') v = ', ' + v;
+    var ss = JSON.parse(localStorage.getItem('u_stys') || '[]');
+    ss.push({ n: n, v: v });
+    localStorage.setItem('u_stys', JSON.stringify(ss));
+    el('newStyName').value = '';
+    el('newStyVal').value = '';
+    el('addSty').classList.add('hidden');
+    initLists();
+    el('sty').value = v;
+  }
+
+  function addFiles(inp) {
+    for (var i = 0; i < inp.files.length; i++) {
+      refFiles.push(inp.files[i]);
+    }
+    inp.value = '';
+    renderRefs();
+  }
+
+  function removeRef(idx) {
+    refFiles.splice(idx, 1);
+    renderRefs();
+  }
+
+  function renderRefs() {
+    var grid = el('rfGrid');
+    grid.innerHTML = '';
+    if (!refFiles.length) {
+      grid.classList.add('hidden');
+      return;
+    }
+    grid.classList.remove('hidden');
+    refFiles.forEach(function(f, idx) {
+      var box = document.createElement('div');
+      box.className = 'ref-item';
+      var img = document.createElement('img');
+      img.src = URL.createObjectURL(f);
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ref-del';
+      del.textContent = '✕';
+      del.onclick = function() { removeRef(idx); };
+      box.appendChild(img);
+      box.appendChild(del);
+      grid.appendChild(box);
+    });
+  }
+
+  function saveKey() {
+    localStorage.setItem('m_key', el('key').value.trim());
+    localStorage.setItem('m_url', el('url').value.trim() || 'https://a6api666.top/v1');
+    checkKey();
+    el('set').classList.add('hidden');
+  }
+
+  function checkKey() {
+    var k = localStorage.getItem('m_key');
+    var u = localStorage.getItem('m_url');
+    if (u) el('url').value = u;
+    if (k) {
+      el('key').value = k;
+      el('st').textContent = '● API подключен';
+      el('st').style.color = '#34d399';
+    }
+  }
+
+  async function dlImg(btn, src) {
+    var old = btn.textContent;
+    btn.textContent = '⏳...';
+    try {
+      var res = await fetch(src);
+      var blob = await res.blob();
+      var bUrl = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = bUrl;
+      a.download = 'studio-' + Date.now() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(bUrl); }, 5000);
+    } catch (e) {
+      window.open(src, '_blank');
+    } finally {
+      btn.textContent = old;
+    }
+  }
+
+  async function runGen() {
+    el('err').classList.add('hidden');
+    var k = localStorage.getItem('m_key');
+    var u = (localStorage.getItem('m_url') || 'https://a6api666.top/v1').replace(/\/$/, '');
+    if (!k) { el('set').classList.remove('hidden'); return; }
+
+    var p = el('pr').value.trim();
+    var m = el('mod').value;
+    var s = el('sty').value;
+    if (!p || m === '__add__') return;
+
+    var prompt = p + (s === '__add__' ? '' : s);
+    var sz = el('sz').value;
+    var btn = el('gBtn');
+    btn.disabled = true;
+    btn.textContent = refFiles.length ? '⏳ Генерация (' + refFiles.length + ' реф)...' : '⏳ Генерация...';
+
+    try {
+      var res;
+      if (refFiles.length > 0) {
+        var fd = new FormData();
+        for (var i = 0; i < refFiles.length; i++) {
+          fd.append('image[]', refFiles[i]);
+        }
+        fd.append('model', m);
+        fd.append('prompt', prompt);
+        fd.append('size', sz);
+        res = await fetch(u + '/images/edits', { method: 'POST', headers: { 'Authorization': 'Bearer ' + k }, body: fd });
+      } else {
+        res = await fetch(u + '/images/generations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + k },
+          body: JSON.stringify({ model: m, prompt: prompt, size: sz, n: 1 })
+        });
+      }
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error ? data.error.message : 'Ошибка ' + res.status);
+
+      var item = data.data[0];
+      var src = item.url ? item.url : 'data:image/png;base64,' + item.b64_json;
+
+      var div = document.createElement('div');
+      div.className = 'card';
+
+      var img = document.createElement('img');
+      img.src = src;
+      img.className = 'gen-img';
+
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.style.cssText = 'font-size:12px; color:#9ca3af;';
+
+      var lbl = document.createElement('span');
+      lbl.textContent = m + (refFiles.length ? ' • Реф: ' + refFiles.length : '');
+
+      var dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn';
+      dlBtn.textContent = '⬇ Скачать';
+      dlBtn.onclick = function() { dlImg(dlBtn, src); };
+
+      row.appendChild(lbl);
+      row.appendChild(dlBtn);
+      div.appendChild(img);
+      div.appendChild(row);
+      el('gal').prepend(div);
+    } catch (e) {
+      el('err').textContent = e.message;
+      el('err').classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🚀 Сгенерировать';
+    }
+  }
+
+  initLists();
+  checkKey();
+</script>
+</body>
+</html>
